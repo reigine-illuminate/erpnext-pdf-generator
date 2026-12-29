@@ -221,7 +221,8 @@ export default async function handler(req, res) {
       let partNoInputCoords = [];
       // A box in a .part-no-section or .part-no-feed-section takes the step of the circles below it
       // and fills in from them. The Length box (.part-no-length, tagged data-input-step by n8n) has
-      // no circles: it is a free text box.
+      // no circles: it is a free text box. An LED sheet's Coverage (.part-no-coverage) has two, each
+      // tagged data-input-part ("width", "height") so its field gets its own name.
       const partNoInputs = document.querySelectorAll('#part-no-code-input, .part-no-code-input, .part-no-feeddir-input');
       partNoInputs.forEach(input => {
         const rect = input.getBoundingClientRect();
@@ -230,7 +231,7 @@ export default async function handler(req, res) {
           const wrapperRect = pageWrapper.getBoundingClientRect();
           const pageIndex = wrappers.indexOf(pageWrapper);
           
-          const section = input.closest('.part-no-section, .part-no-feed-section, .part-no-length') || input.closest('[class*="part-no-section"]');
+          const section = input.closest('.part-no-section, .part-no-feed-section, .part-no-length, .part-no-coverage') || input.closest('[class*="part-no-section"]');
           let step = null;
           let freeText = false;
           if (section) {
@@ -251,6 +252,7 @@ export default async function handler(req, res) {
 
             partNoInputCoords.push({
               step: step,
+              part: input.getAttribute('data-input-part') || '',
               freeText: freeText,
               pageIndex: pageIndex !== -1 ? pageIndex : wrappers.length - 1,
               x: (rect.left - wrapperRect.left) * 0.75,
@@ -505,7 +507,7 @@ export default async function handler(req, res) {
 
         partNoInputs.forEach(coord => {
           const targetPage = pages[coord.pageIndex] || pages[pages.length - 1];
-          const displayField = form.createTextField('display_step_' + coord.step);
+          const displayField = form.createTextField('display_step_' + coord.step + (coord.part ? '_' + coord.part : ''));
           
           displayField.addToPage(targetPage, {
             x: coord.x,
@@ -527,7 +529,7 @@ export default async function handler(req, res) {
             displayField.updateAppearances(liveFont);
           }
 
-          // The Length box: anyone can type into it, nothing fills it in.
+          // The Length and Coverage boxes: anyone can type into them, nothing fills them in.
           const calcScript = coord.freeText ? '' : `
             var f = this.getField("step_${coord.step}");
             if (f) {
